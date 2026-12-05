@@ -127,6 +127,12 @@ button{font-family:inherit;cursor:pointer}
 .answer .res.g{color:var(--ok)} .answer .res.r{color:var(--bad)}
 .answer .row{margin-top:4px;color:var(--sub)}
 .answer .row b{color:var(--ink)}
+.answer .act{margin-top:8px}
+.btn.mini{padding:4px 11px;font-size:13px;border-radius:8px}
+.tagm{
+  display:inline-block;margin-left:6px;padding:0 6px;border-radius:5px;font-size:12px;
+  color:var(--brand);background:var(--brand-soft);border:1px solid var(--line);vertical-align:middle;
+}
 .sidebtn{
   position:sticky; top:50vh; transform:translateY(-50%);
   width:54px; height:min(62vh,420px);
@@ -20696,6 +20702,10 @@ function lockUI(q, rec){
   var html = '<div class="res '+(rec.ok?"g":"r")+'">'+(rec.ok ? "✓ 回答正确" : "✗ 回答错误，已记入错题本")+'</div>';
   html += '<div class="row"><b>正确答案：</b>'+esc(q.answer)+'</div>';
   if(!rec.ok) html += '<div class="row"><b>你的选择：</b>'+esc(rec.choice)+'</div>';
+  if(rec.ok){
+    html += '<div class="row act"><button class="btn mini" id="btnStar" type="button">'+
+      (store.wrong[q.id] ? '✓ 已在错题本（点击移出）' : '＋ 加入错题本')+'</button></div>';
+  }
   ex.innerHTML = html;
   ex.scrollTop = 0;
   $("navMid").innerHTML = '按 <span class="kbd">空格</span> 进入下一题';
@@ -20796,10 +20806,11 @@ function renderBook(){
     ids.forEach(function(id, i){
       var q = QMAP[id], w = store.wrong[id];
       html += '<tr><td class="no">'+(i+1)+'</td>'+
-        '<td class="stemcell">'+(q.type==="word" ? markHTML(q.raw) : "【"+esc(q.raw)+"】")+'</td>'+
+        '<td class="stemcell">'+(q.type==="word" ? markHTML(q.raw) : "【"+esc(q.raw)+"】")+
+          (w.manual ? '<span class="tagm">手动</span>' : '')+'</td>'+
         '<td class="mine">'+esc(w.choice)+'</td>'+
         '<td class="right">'+esc(q.answer)+'</td>'+
-        '<td class="no">'+(w.wrongCount||1)+'</td>'+
+        '<td class="no">'+(w.manual ? (w.wrongCount||0) : (w.wrongCount||1))+'</td>'+
         '<td class="no">'+(w.fixed||0)+'</td></tr>';
     });
     html += '</tbody></table></div>';
@@ -21047,6 +21058,29 @@ $("btnExportBook").addEventListener("click", exportBook);
 $("btnPracticeBook").addEventListener("click", function(){
   setScope("wrong");
   startQuiz(scopeIds("wrong"), "错题重练");
+});
+/* 答对的题目也可手动加入错题本；再点一次移出 */
+function syncWrongCount(){
+  var wn = Object.keys(store.wrong).length;
+  $("wbCount").textContent = wn ? "("+wn+")" : "";
+}
+$("explain").addEventListener("click", function(e){
+  var b = e.target.closest ? e.target.closest("#btnStar") : null;
+  if(!b || !S) return;
+  var q = curQ(), rec = S.ans[q.id];
+  if(!q || !rec) return;
+  if(store.wrong[q.id]){
+    delete store.wrong[q.id];
+    b.textContent = "＋ 加入错题本";
+    toast("已移出错题本");
+  } else {
+    store.wrong[q.id] = {choice: rec.choice, at: nowStr(), wrongCount: 0, manual: true};
+    b.textContent = "✓ 已在错题本（点击移出）";
+    toast("已加入错题本");
+  }
+  save();
+  syncWrongCount();
+  b.blur();
 });
 $("btnClearBook").addEventListener("click", function(){
   if(!confirm("确定清空错题本？此操作不可恢复。")) return;

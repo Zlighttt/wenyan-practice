@@ -1,0 +1,35 @@
+name: 校验与构建
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: 校验题库
+        run: npm run validate
+
+      - name: 构建并确认 dist/ 已同步
+        run: |
+          npm run build
+          if [ -n "$(git status --porcelain dist)" ]; then
+            echo "::error::dist/ 与 src/ 不同步，请本地运行 npm run build 后提交 dist/"
+            git --no-pager diff --stat dist
+            exit 1
+          fi
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: dist
